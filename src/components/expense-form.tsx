@@ -7,22 +7,19 @@ import { Button } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { CalendarIcon, Loader2, Sparkles } from "lucide-react";
+import { CalendarIcon } from "lucide-react";
 import { Calendar } from "@/components/ui/calendar";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { CATEGORIES, CATEGORY_INFO } from "@/lib/constants";
-import type { Category, Expense } from "@/lib/types";
-import { useEffect, useRef, useState } from "react";
-import { getCategorySuggestion } from "@/lib/actions";
-import { useToast } from "@/hooks/use-toast";
+import { CATEGORY_INFO } from "@/lib/constants";
+import type { Expense } from "@/lib/types";
 
 const formSchema = z.object({
   title: z.string().min(2, "Title must be at least 2 characters."),
   amount: z.coerce.number().positive("Amount must be a positive number."),
   date: z.date({ required_error: "A date is required." }),
-  category: z.enum(CATEGORIES, { required_error: "Please select a category." }),
+  category: z.enum(CATEGORY_INFO.map(ci => ci.value) as [string, ...string[]], { required_error: "Please select a category." }),
 });
 
 type ExpenseFormValues = z.infer<typeof formSchema>;
@@ -34,10 +31,6 @@ interface ExpenseFormProps {
 }
 
 export function ExpenseForm({ expense, onSave, onCancel }: ExpenseFormProps) {
-  const [isSuggesting, setIsSuggesting] = useState(false);
-  const debounceTimeout = useRef<NodeJS.Timeout | null>(null);
-  const { toast } = useToast();
-
   const form = useForm<ExpenseFormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -47,36 +40,6 @@ export function ExpenseForm({ expense, onSave, onCancel }: ExpenseFormProps) {
       category: expense?.category,
     },
   });
-
-  const titleValue = form.watch("title");
-
-  useEffect(() => {
-    if (debounceTimeout.current) {
-      clearTimeout(debounceTimeout.current);
-    }
-    if (titleValue && titleValue.length > 3) {
-      debounceTimeout.current = setTimeout(async () => {
-        setIsSuggesting(true);
-        const { suggestion, error } = await getCategorySuggestion(titleValue);
-        if (suggestion) {
-          form.setValue("category", suggestion as Category, { shouldValidate: true });
-        }
-        if(error) {
-            toast({
-                variant: 'destructive',
-                title: 'AI Suggestion Failed',
-                description: error,
-            });
-        }
-        setIsSuggesting(false);
-      }, 750);
-    }
-    return () => {
-      if (debounceTimeout.current) {
-        clearTimeout(debounceTimeout.current);
-      }
-    };
-  }, [titleValue, form, toast]);
 
   function onSubmit(data: ExpenseFormValues) {
     onSave(data, expense?.id);
@@ -94,9 +57,6 @@ export function ExpenseForm({ expense, onSave, onCancel }: ExpenseFormProps) {
               <FormControl>
                 <div className="relative">
                   <Input placeholder="e.g., Coffee with a friend" {...field} />
-                   {(isSuggesting) && (
-                    <Loader2 className="absolute right-3 top-2.5 h-5 w-5 animate-spin text-muted-foreground" />
-                  )}
                 </div>
               </FormControl>
               <FormMessage />
